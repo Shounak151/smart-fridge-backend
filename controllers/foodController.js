@@ -8,7 +8,16 @@ const mongoose = require("mongoose");
 // ➕ ADD FOOD
 exports.addFood = async (req, res) => {
   try {
+    console.log("📥 Add Food Request:", req.body);
     const { userId, name, quantity, purchaseDate } = req.body;
+
+    // Validate required fields
+    if (!name || !quantity || !purchaseDate) {
+      return res.status(400).json({ 
+        error: "Missing required fields: name, quantity, purchaseDate",
+        received: { name, quantity, purchaseDate }
+      });
+    }
 
     // Expiry logic (basic)
     const expiryDays = {
@@ -20,8 +29,16 @@ exports.addFood = async (req, res) => {
     let expiryDate = new Date(purchaseDate);
     expiryDate.setDate(expiryDate.getDate() + (expiryDays[name] || 3));
 
-    // 🔥 Get nutrition from API
-    const nutrition = await getNutrition(`${quantity} ${name}`);
+    // 🔥 Get nutrition from API (with timeout)
+    let nutrition = { calories: 0, protein: 0, fat: 0 };
+    try {
+      console.log("🍎 Fetching nutrition data...");
+      nutrition = await getNutrition(`${quantity} ${name}`);
+      console.log("✅ Nutrition data received:", nutrition);
+    } catch (nutritionError) {
+      console.warn("⚠️ Nutrition API failed:", nutritionError.message);
+      // Continue without nutrition data
+    }
 
     // Save to DB
     const food = new Food({
@@ -33,16 +50,21 @@ exports.addFood = async (req, res) => {
       nutrition
     });
 
-    await food.save();
+    const savedFood = await food.save();
+    console.log("✅ Food saved to DB:", savedFood._id);
 
     res.json({
       message: "Food added successfully ✅",
-      food
+      food: savedFood
     });
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ error: "Error adding food" });
+    console.error("❌ Add Food Error:", error.message);
+    console.error("Stack:", error.stack);
+    res.status(500).json({ 
+      error: error.message || "Error adding food",
+      details: process.env.NODE_ENV === "development" ? error.stack : undefined
+    });
   }
 };
 

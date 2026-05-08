@@ -1,4 +1,4 @@
-const API = "http://localhost:5000/api";
+const API = "/api";
 const USER_ID = "69ec3da07a68f3b4db0a183f";
 
 // 🔧 DEBUG - Check Backend Status
@@ -7,14 +7,18 @@ async function checkBackendStatus() {
   debugEl.innerHTML = "🔄 Checking...";
   
   try {
-    const res = await fetch("http://localhost:5000/");
-    if (res.ok) {
-      debugEl.innerHTML = "✅ Backend is running on http://localhost:5000";
-    } else {
-      debugEl.innerHTML = "❌ Backend responded with status: " + res.status;
-    }
+    // Check health endpoint
+    const healthRes = await fetch("/api/health");
+    const healthData = await healthRes.json();
+    
+    debugEl.innerHTML = `
+      ✅ Backend Status: ${healthData.status}<br>
+      🗄️ MongoDB: ${healthData.mongoConnected ? '✅ Connected' : '❌ Disconnected'}<br>
+      🌍 Environment: ${healthData.environment}
+    `;
   } catch (error) {
     debugEl.innerHTML = "❌ Cannot reach backend: " + error.message;
+    console.error("Backend check error:", error);
   }
 }
 
@@ -99,6 +103,8 @@ async function addFood() {
   }
 
   try {
+    console.log("📤 Sending food data:", { name, quantity, purchaseDate, userId: USER_ID });
+    
     const res = await fetch(`${API}/food/add`, {
       method: "POST",
       headers: {
@@ -106,27 +112,30 @@ async function addFood() {
       },
       body: JSON.stringify({
         name,
-        quantity,
+        quantity: parseInt(quantity),
         purchaseDate,
         userId: USER_ID
       })
     });
 
+    console.log("📥 Response status:", res.status);
     const data = await res.json();
+    console.log("📥 Response data:", data);
 
     if (res.ok) {
-      alert("Food added successfully");
+      alert("✅ Food added successfully!");
       document.getElementById("name").value = "";
       document.getElementById("quantity").value = "";
       document.getElementById("date").value = "";
       getFoods(); // refresh
     } else {
-      alert("Error: " + data.error);
+      alert("❌ Error: " + (data.error || "Unknown error"));
+      console.error("Server error details:", data);
     }
 
   } catch (error) {
-    console.error(error);
-    alert("Failed to add food");
+    console.error("❌ Network error:", error);
+    alert("❌ Failed to add food: " + error.message);
   }
 }
 
